@@ -61,7 +61,15 @@ namespace SMSpp_di_unipi_it
  * Support Vector Machine. Like SMOSolver, and for the very same reason, it
  * reads the *physical* representation of the SVMBlock: what LIBSVM wants is
  * the data set and the hyper-parameters, and the abstract representation is
- * not needed at all, being only written into by get_var_solution().
+ * not needed at all, being only written into by get_var_solution(). LIBSVM
+ * is described in
+ *
+ *   C.-C. Chang, C.-J. Lin "LIBSVM: A library for support vector machines"
+ *   *ACM Transactions on Intelligent Systems and Technology* 2(3), 27:1-27:27,
+ *   2011, doi 10.1145/1961189.1961199
+ *
+ * whose decomposition method selects the pair as SMOSolver does [see
+ * SMOSolver.h] and shrinks the working set [see intLSVMShrink].
  *
  * The interest of this Solver is twofold: it is an independent implementation
  * of the same algorithm SMOSolver implements, hence a reference to check the

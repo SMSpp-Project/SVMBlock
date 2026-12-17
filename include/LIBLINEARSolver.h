@@ -55,7 +55,15 @@ namespace SMSpp_di_unipi_it
  * dual, in the \f$ m \f$ weights rather than in the \f$ N \f$ multipliers.
  * Like SMOSolver and LIBSVMSolver, and for the very same reason, it reads the
  * *physical* representation of the SVMBlock: what LIBLINEAR wants is the data
- * set and the hyper-parameters.
+ * set and the hyper-parameters. LIBLINEAR is described in
+ *
+ *   R.-E. Fan, K.-W. Chang, C.-J. Hsieh, X.-R. Wang, C.-J. Lin "LIBLINEAR:
+ *   A Library for Large Linear Classification" *Journal of Machine Learning
+ *   Research* 9, 1871-1874, 2008
+ *
+ * and of its solvers this one uses, with the linear loss, the dual
+ * coordinate descent ones (L2R_L1LOSS_SVC_DUAL, L2R_L1LOSS_SVR_DUAL), with
+ * the squared loss the primal ones (L2R_L2LOSS_SVC, L2R_L2LOSS_SVR).
  *
  * This Solver and LIBSVMSolver cover the two sides of the same question, and
  * neither covers both:

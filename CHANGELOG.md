@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the Doxygen of `SMOSolver` gives the index sets and the thresholds of the
+  optimality conditions in LaTeX, which `dblSMOTol` and `intSMOShrink` are
+  stated on, and says that the second index of the pair is chosen by the
+  second-order rule of Fan, Chen and Lin (2005), the first one only being
+  that of Keerthi et al. (2001); `intSMOPath` and `intSMOShrink` cite
+  Cauwenberghs and Poggio and Joachims, and `LIBSVMSolver` and
+  `LIBLINEARSolver` cite the papers of LIBSVM and LIBLINEAR, the latter
+  saying which of its solvers each loss uses
+
 - the makefiles build `LIBSVMSolver` and `LIBLINEARSolver` only when the
   headers of LIBSVM and LIBLINEAR are found, as CMake does, and the rest of
   the module always

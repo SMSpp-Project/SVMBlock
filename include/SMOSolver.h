@@ -67,9 +67,9 @@ namespace SMSpp_di_unipi_it
  * see the comments to SVMBlock for the meaning of the data. Two cases have to
  * be distinguished, according to whether the equality constraint is there:
  *
- * - if it is, at each iteration the *maximal violating pair* \f$ ( i , j ) \f$
- *   of the optimality conditions is selected and the objective is minimized
- *   exactly along the only feasible direction that changes those two
+ * - if it is, at each iteration a violating pair \f$ ( i , j ) \f$ of the
+ *   optimality conditions is selected [see below] and the objective is
+ *   minimized exactly along the only feasible direction that changes those two
  *   multipliers alone, i.e., \f$ \alpha_i \mathrel{+}= s_i t \f$ and
  *   \f$ \alpha_j \mathrel{-}= s_j t \f$, which is the SMO step proper;
  *
@@ -99,8 +99,8 @@ namespace SMSpp_di_unipi_it
  * Support Vector Machines" *Microsoft Research technical report* MSR-TR-98-14,
  * 1998
  *
- * while the working set is selected, and the algorithm is stopped, with the
- * two thresholds of
+ * while the first index of the pair is selected, and the algorithm is
+ * stopped, with the two thresholds of
  *
  * S. S. Keerthi, S. K. Shevade, C. Bhattacharyya, K. R. K. Murthy
  * "Improvements to Platt's SMO Algorithm for SVM Classifier Design"
@@ -111,6 +111,32 @@ namespace SMSpp_di_unipi_it
  * S. K. Shevade, S. S. Keerthi, C. Bhattacharyya, K. R. K. Murthy
  * "Improvements to the SMO Algorithm for SVM Regression" *IEEE Transactions
  * on Neural Networks* 11(5), 1188-1193, 2000
+ *
+ * With \f$ f \f$ the dual objective, \f$ g_k = - s_k \nabla_k f( \alpha )
+ * \f$ and the index sets
+ * \f[
+ *   I_{up} = \{ k : s_k > 0 , \alpha_k < u \} \cup
+ *            \{ k : s_k < 0 , \alpha_k > 0 \} \;\;,\quad
+ *   I_{low} = \{ k : s_k > 0 , \alpha_k > 0 \} \cup
+ *             \{ k : s_k < 0 , \alpha_k < u \} \;\;,
+ * \f]
+ * the thresholds are \f$ m = \max \{ g_k : k \in I_{up} \} \f$ and
+ * \f$ M = \min \{ g_k : k \in I_{low} \} \f$, the dual is optimal iff
+ * \f$ m \leq M \f$, and the algorithm stops when \f$ m - M \leq \f$
+ * dblSMOTol. The first index is \f$ i = \arg\max \{ g_k : k \in I_{up} \}
+ * \f$, the second one the \f$ j \in I_{low} \f$ with \f$ g_j < m \f$ that
+ * maximizes the decrease \f$ ( m - g_j )^2 / a_{ij} \f$ of the exact step,
+ * \f$ a_{ij} \f$ being the curvature of the dual along the direction of
+ * the pair, which is the second-order selection of
+ *
+ * R.-E. Fan, P.-H. Chen, C.-J. Lin "Working Set Selection Using Second
+ * Order Information for Training Support Vector Machines" *Journal of
+ * Machine Learning Research* 6, 1889-1918, 2005
+ *
+ * Without the equality constraint the index is the one with the largest
+ * \f$ ( \nabla^P_k f )^2 / Q_{kk} \f$, \f$ \nabla^P f \f$ being the
+ * projected gradient on the box, and the algorithm stops when
+ * \f$ \| \nabla^P f \|_\infty \leq \f$ dblSMOTol.
  *
  * since a regression sample contributes two dual indices with opposite signs,
  * whence the two sides of its insensitivity tube.
@@ -267,10 +293,12 @@ class SMOSolver : public Solver
  enum dbl_par_type_SMOS {
   dblSMOTol = dblLastAlgPar ,  ///< tolerance on the optimality conditions
   /**< The algorithm stops as soon as the maximal violation of the optimality
-   * conditions of the dual, i.e., the gap between the largest value that the
-   * bias may take according to the multipliers that can be increased and the
-   * smallest one according to those that can be decreased, falls below this
-   * value. Defaults to 1e-3. */
+   * conditions of the dual, i.e., the gap \f$ m - M \f$ between the
+   * largest value that the bias may take according to the multipliers that
+   * can be increased and the smallest one according to those that can be
+   * decreased [see the general notes], or \f$ \| \nabla^P f \|_\infty \f$
+   * without the equality constraint, falls below this value. Defaults to
+   * 1e-3, the default of LIBSVM. */
   dblLastAlgParSMOS  ///< 1st allowed new double parameter for derived classes
   };
 
@@ -283,19 +311,31 @@ class SMOSolver : public Solver
    * the previous call are learnt by following the exact solution path [see
    * follow_path()] rather than by iterating from the previous solution: the
    * path leaves the solution optimal at every step, hence when the last
-   * added sample has been learnt there is nothing left to iterate on.
-   * Defaults to 1. Note that the path is only taken when nothing else has
-   * changed and the previous call did find an optimal solution; whatever the
-   * value of this parameter, the conditions are checked and the iteration
-   * finishes the job if they do not hold. */
+   * added sample has been learnt there is nothing left to iterate on; it
+   * is the incremental algorithm of Cauwenberghs and Poggio [see
+   * follow_path()]. Defaults to 1. Note that the path is only taken when
+   * nothing else has changed and the previous call did find an optimal
+   * solution; whatever the value of this parameter, the conditions are
+   * checked and the iteration finishes the job if they do not hold. */
 
   intSMOShrink ,  ///< whether the active set is shrunk
-  /**< Nonzero if the multipliers that provably cannot be selected are taken
-   * out of the active set, so that the iterations, which cost \f$ O( | A | )
-   * \f$, get cheaper as the solution settles. This changes nothing in what
-   * is reported: the optimality conditions are always checked on the whole
-   * index space before stopping, the gradient of what had been left out
-   * being recomputed for the purpose. Defaults to 1. */
+  /**< Nonzero if the multipliers that cannot be selected at the current
+   * point are taken out of the active set \f$ A \f$, i.e., each \f$ k
+   * \notin I_{up} \f$ with \f$ g_k > m \f$ and each \f$ k \notin I_{low}
+   * \f$ with \f$ g_k < M \f$ [see the general notes] (without the
+   * equality constraint, each one at a bound whose gradient pushes it
+   * there by more than \f$ \| \nabla^P f \|_\infty \f$), so that the
+   * iterations, which cost \f$ O( | A | ) \f$, get cheaper as the solution
+   * settles; it is a form of the shrinking of
+   *
+   *   T. Joachims "Making Large-Scale SVM Learning Practical", in
+   *   B. Schoelkopf, C. J. C. Burges, A. J. Smola (eds.) "Advances in
+   *   Kernel Methods - Support Vector Learning", MIT Press, 1999
+   *
+   * on the thresholds \f$ m \f$ and \f$ M \f$. This changes nothing in
+   * what is reported: the optimality conditions are always checked on the
+   * whole index space before stopping, the gradient of what had been left
+   * out being recomputed for the purpose. Defaults to 1. */
   intLastAlgParSMOS  ///< 1st allowed new int parameter for derived classes
   };
 
