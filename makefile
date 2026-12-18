@@ -18,7 +18,9 @@
 #   LIBSVM and LIBLINEAR are found through $(LIBSVM_ROOT) and                #
 #   $(LIBLINEAR_ROOT), set in extlib/makefile-default-paths-* (overridable   #
 #   via extlib/makefile-paths): LIBSVMSolver is built if LIBSVM is there,    #
-#   LIBLINEARSolver if LIBLINEAR is, and the rest always.                    #
+#   LIBLINEARSolver if LIBLINEAR is, and the rest always; where the library  #
+#   of the module is made, each of the two is a plugin of its own [see       #
+#   makefile-shared of SMS++].                                               #
 #                                                                            #
 #   Output: $(SVMBkOBJ)  = the final object(s) / library                     #
 #           $(SVMBkH)    = the .h files to include                           #
@@ -54,21 +56,27 @@ SVMBkH   = $(SVMBkSDR)/include/SVMBlock.h \
 	$(SVMBkSDR)/include/SMOSolver.h \
 	$(SVMBkSDR)/include/SVMBlockArch.h
 
-SVMBkLIB =
+# LIBSVMSolver and LIBLINEARSolver are in $(SVMBkOBJ), with their libraries
+# in $(SVMBkLIB), and where the library of the module is made each goes in
+# a plugin of its own instead [see SMSppSOplugin in makefile-shared of
+# SMS++]
+SVMBkPLGLIB =
 
 ifneq ($(SVMBkLIBSVM),)
-SVMBkOBJ += $(SVMBkSDR)/obj/LIBSVMSolver.o
+$(eval $(call SMSppSOplugin,SVMBk,$(SVMBkSDR),LIBSVMSolver, \
+	$(SVMBkSDR)/obj/LIBSVMSolver.o,$(libLIBSVMLIB)))
 SVMBkH += $(SVMBkSDR)/include/LIBSVMSolver.h
 SVMBkINC += $(libLIBSVMINC)
-SVMBkLIB += $(libLIBSVMLIB)
 endif
 
 ifneq ($(SVMBkLIBLINEAR),)
-SVMBkOBJ += $(SVMBkSDR)/obj/LIBLINEARSolver.o
+$(eval $(call SMSppSOplugin,SVMBk,$(SVMBkSDR),LIBLINEARSolver, \
+	$(SVMBkSDR)/obj/LIBLINEARSolver.o,$(libLIBLINEARLIB)))
 SVMBkH += $(SVMBkSDR)/include/LIBLINEARSolver.h
 SVMBkINC += $(libLIBLINEARINC)
-SVMBkLIB += $(libLIBLINEARLIB)
 endif
+
+SVMBkLIB = $(SVMBkPLGLIB)
 
 # the C++20 module smspp.svmblock - - - - - - - - - - - - - - - - - - - - - -
 # [see makefile-mod of SMS++]

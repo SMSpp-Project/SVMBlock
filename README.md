@@ -214,6 +214,14 @@ SMS++ lists. What follows is about building it yourself.
   liblinear-dev` on Debian/Ubuntu, `brew install liblinear` on macOS,
   `vcpkg install liblinear` on Windows.
 
+  With the shared libraries, `LIBSVMSolver` and `LIBLINEARSolver` are each
+  in a plugin of its own, the only binary that links LIBSVM or LIBLINEAR,
+  loaded when a program asks the factory for the class (with the makefiles,
+  where the objects of the module go in its shared library); with the static
+  libraries, and with the makefiles of a program that links the objects of
+  the module as they are, they are linked with the module, and so are the
+  libraries found.
+
 ### Build and install with CMake
 
 Configure and build the library with:

@@ -38,21 +38,19 @@ debug: $(DIR)/$(NAME)
 
 # define & include the necessary modules- - - - - - - - - - - - - - - - - - -
 
-# SMS++
-SMS++SDR = ../../SMS++
-include $(SMS++SDR)/lib/makefile-inc
-
-# SVMBlock
+# SVMBlock and core SMS++, as the shared libraries of the makefiles, with
+# the classes that wrap an external library in their plugins [see
+# SMSppSOplugin in lib/makefile-shared of SMS++]
 SVMBkSDR = ..
-include $(SVMBkSDR)/makefile-s
+include $(SVMBkSDR)/makefile-c
 
 # main module (linking phase) - - - - - - - - - - - - - - - - - - - - - - - -
 
 # object files
-MOBJ =  $(SVMBkOBJ) $(SMS++OBJ)
+MOBJ =  $(SVMBkOBJ)
 
 # libraries
-MLIB =  $(SVMBkLIB) $(SMS++LIB)
+MLIB =  $(SVMBkLIB)
 
 $(DIR)/$(NAME): $(MOBJ) $(DIR)/test.o
 	$(CC) -o $(DIR)/$(NAME) $(DIR)/test.o $(MOBJ) $(MLIB) $(SW)

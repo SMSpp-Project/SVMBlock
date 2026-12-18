@@ -17,6 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Cauwenberghs and Poggio and Joachims, and `LIBSVMSolver` and
   `LIBLINEARSolver` cite the papers of LIBSVM and LIBLINEAR, the latter
   saying which of its solvers each loss uses
+- the makefiles declare `LIBSVMSolver` and `LIBLINEARSolver` by `SMSppSOplugin`
+  of the core: wherever the objects of the module go in its shared library,
+  each is a plugin of its own, linked to LIBSVM and LIBLINEAR, which the
+  library of the module and the programs that link it no longer are [see
+  `lib/makefile-shared` of SMS++]
+
+- with the shared libraries `LIBSVMSolver` and `LIBLINEARSolver` are each
+  in a plugin of its own [see `smspp_backend()` in `SMSppModule.cmake` of
+  SMS++], the only binaries that link LIBSVM and LIBLINEAR, which a program
+  loads when it asks the factory for them: the library of the module and
+  the programs that link it no longer need LIBSVM and LIBLINEAR
 
 - the makefiles build `LIBSVMSolver` and `LIBLINEARSolver` only when the
   headers of LIBSVM and LIBLINEAR are found, as CMake does, and the rest of

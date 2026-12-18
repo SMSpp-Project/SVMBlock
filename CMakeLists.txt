@@ -206,16 +206,23 @@ if (NOT hasParent)
     target_include_directories(${modName} PRIVATE ${fastflow_SOURCE_DIR})
 endif ()
 
+# ----- Backends ------------------------------------------------------------ #
+# LIBSVMSolver and LIBLINEARSolver, which wrap an external library, are each
+# a plugin of its own with the shared libraries, which a program loads when
+# it asks the factory for it, and are in the library with the static ones
+# [see smspp_backend() in SMSppModule.cmake of SMS++].
 if (SVMBlock_USE_LIBSVM)
     message(STATUS "SVMBlock: LIBSVM found, configuring LIBSVMSolver")
-    target_sources(${modName} PRIVATE src/LIBSVMSolver.cpp)
-    target_link_libraries(${modName} PUBLIC LIBSVM::LIBSVM)
+    smspp_backend(${modName} LIBSVMSolver _bk)
+    target_sources(${_bk} PRIVATE src/LIBSVMSolver.cpp)
+    target_link_libraries(${_bk} PUBLIC LIBSVM::LIBSVM)
 endif ()
 
 if (SVMBlock_USE_LIBLINEAR)
     message(STATUS "SVMBlock: LIBLINEAR found, configuring LIBLINEARSolver")
-    target_sources(${modName} PRIVATE src/LIBLINEARSolver.cpp)
-    target_link_libraries(${modName} PUBLIC LIBLINEAR::LIBLINEAR)
+    smspp_backend(${modName} LIBLINEARSolver _bk)
+    target_sources(${_bk} PRIVATE src/LIBLINEARSolver.cpp)
+    target_link_libraries(${_bk} PUBLIC LIBLINEAR::LIBLINEAR)
 endif ()
 
 # This alias is defined so that executables in this same project can use
@@ -265,6 +272,14 @@ if (SMSpp_BUILD_MODULE)
     unset(_lib)
     unset(_inc)
     unset(_def)
+    # the headers of the backends, which the interface includes, include
+    # those of their libraries
+    foreach (_ext LIBSVM::LIBSVM LIBLINEAR::LIBLINEAR)
+        if (TARGET ${_ext})
+            target_include_directories(${modName}_module PRIVATE
+                    $<TARGET_PROPERTY:${_ext},INTERFACE_INCLUDE_DIRECTORIES>)
+        endif ()
+    endforeach ()
     target_link_libraries(${modName}_module PUBLIC $<LINK_ONLY:${modName}>
             ${modNamespace}::SMS++_module)
     add_library(${modNamespace}::${modName}_module ALIAS ${modName}_module)
