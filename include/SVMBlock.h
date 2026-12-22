@@ -386,6 +386,8 @@ class SVMBlock : public Block
 /** @name Other initializations
  *  @{ */
 
+ using Block::load;  // restore the hidden overloaded methods
+
  /// loads the data set from memory, copying
  /** Loads the data set of the SVM, copying the data from the parameters:
   *

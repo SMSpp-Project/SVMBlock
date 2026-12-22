@@ -233,6 +233,8 @@ class LIBLINEARSolver : public Solver
   };
 
  using Solver::set_par;  // keep the other set_par() overloads visible
+ using Solver::get_int_par;
+ using Solver::get_dbl_par;
 
  /// honoured parameters: dblLLINTol
  void set_par( idx_type par , double value ) override {

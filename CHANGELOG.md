@@ -57,6 +57,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `SMOSolver`, `LIBSVMSolver` and `LIBLINEARSolver` keep in view the
+  `get_int_par()` and `get_dbl_par()` by name, which those by index they
+  redefine hid when the class is the static type of the call; `SVMBlock`
+  keeps in view `Block::load( const std::string & , char )`, which its
+  `load()` from memory hid
+
 - `SVMBlockArch.h` defined the memory of the machine as 0 when the system
   did not give it, which made every kernel matrix too large to keep
 - `LIBLINEARSolver` gives the status of a capped solve with no conditional
