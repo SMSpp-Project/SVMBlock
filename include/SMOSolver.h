@@ -226,7 +226,11 @@ class SMOSolver : public Solver
  /** Solves the dual of the training problem, starting from the solution of
   * the previous call if the Modification issued by the SVMBlock in the
   * meantime allow it, and from the origin otherwise; see the comments to the
-  * class for the details. */
+  * class for the details.
+  *
+  * The SVMBlock is read_lock()-ed for the whole call, unless the identity
+  * of the Solver owns it already [see Block::is_owned_by()]: kBlockLocked
+  * is returned if it cannot be. */
 
  int compute( bool changedvars = true ) override;
 

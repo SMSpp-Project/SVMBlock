@@ -178,7 +178,11 @@ class LIBSVMSolver : public Solver
  /** Hands the training problem of the SVMBlock over to LIBSVM, which solves
   * it from scratch; it returns at once if nothing has changed since the
   * previous call. Throws exception if the training problem is not one LIBSVM
-  * can be asked, see the comments to the class. */
+  * can be asked, see the comments to the class.
+  *
+  * The SVMBlock is read_lock()-ed for the whole call, unless the identity
+  * of the Solver owns it already [see Block::is_owned_by()]: kBlockLocked
+  * is returned if it cannot be. */
 
  int compute( bool changedvars = true ) override;
 

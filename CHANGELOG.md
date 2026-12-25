@@ -57,6 +57,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `LIBSVMSolver::compute()`, `LIBLINEARSolver::compute()` and
+  `SMOSolver::compute()` `read_lock()` the `SVMBlock` for the whole call by
+  a `BlockLock`, unless their identity owns it already (as lent to them),
+  as `Block.h` asks of a `Solver` that reads its `Block`, and return
+  `kBlockLocked` if it cannot be locked: before, they read it with no lock;
+  they also hold the mutex of the `Solver` by a `std::unique_lock`, rather
+  than by `lock()` and `unlock()` by hand
+
 - `LIBSVMSolver` gives LIBSVM its print function once, by `std::call_once()`,
   while each `compute()` set it again, i.e., wrote a global of the library
   that the `svm_train()` of the `LIBSVMSolver` of other threads were reading,

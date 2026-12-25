@@ -158,7 +158,11 @@ class LIBLINEARSolver : public Solver
   * the previous call. Returns kOK, or kLowPrecision if LIBLINEAR has stopped
   * on its own cap on the number of iterations. Throws exception if the
   * training problem is not one LIBLINEAR can be asked, see the comments to
-  * the class. */
+  * the class.
+  *
+  * The SVMBlock is read_lock()-ed for the whole call, unless the identity
+  * of the Solver owns it already [see Block::is_owned_by()]: kBlockLocked
+  * is returned if it cannot be. */
 
  int compute( bool changedvars = true ) override;
 

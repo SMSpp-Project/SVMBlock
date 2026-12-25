@@ -117,28 +117,29 @@ int LIBLINEARSolver::compute( bool changedvars )
   throw( std::logic_error( "LIBLINEARSolver::compute: no SVMBlock is set" ) );
 
  if( f_solved && ( ! f_dirty ) )   // nothing has changed since the last
-  return( f_capped ? int( kLowPrecision ) : int( kOK ) );          // call: nothing to do
+  return( f_capped ? int( kLowPrecision ) : int( kOK ) );  // call
 
- lock();  // lock the mutex
+ // the mutex is given back however this ends
+ std::unique_lock< Solver > self( *this );
+
+ // the SVMBlock is read_lock()-ed for the whole call, unless the identity
+ // of this Solver owns it already, and given back however this ends; one
+ // that cannot be locked is reported by the return value
+ BlockLock lck( f_SVM , f_id , true );
+ if( ! lck )
+  return( kBlockLocked );
 
  /* LIBLINEAR trains from scratch: the data set and the hyper-parameters are
   * re-read out of the SVMBlock each time, so whatever has changed in the
   * meanwhile is dealt with by doing so, and the hyper-parameters have to be
   * checked again since they may have changed since set_Block(). */
 
- try {
-  check_supported();
-  build_problem();
-  build_parameters();
-  }
- catch( ... ) {
-  unlock();
-  throw;
-  }
+ check_supported();
+ build_problem();
+ build_parameters();
 
  if( auto err = check_parameter( & f_prob , & f_par ) ) {
   const std::string msg( err );
-  unlock();
   throw( std::invalid_argument( "LIBLINEARSolver::compute: LIBLINEAR "
                                 "rejected the problem: " + msg ) );
   }
@@ -157,22 +158,14 @@ int LIBLINEARSolver::compute( bool changedvars )
   }
 
  if( ! f_model ) {
-  unlock();
   return( kError );
   }
 
- try {
-  extract_model();
-  }
- catch( ... ) {
-  unlock();
-  throw;
-  }
+ extract_model();
 
  f_solved = true;
  f_dirty = false;
 
- unlock();  // unlock the mutex
 
  return( f_capped ? int( kLowPrecision ) : int( kOK ) );
 

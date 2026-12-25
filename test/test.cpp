@@ -21,7 +21,10 @@
  * sub-Block objectives add up to the monolithic value. The Solution saving
  * the trained model is checked by restoring it into a different Block and
  * verifying that the two predict the same, both directly and after a netCDF
- * round trip.
+ * round trip. The lock of the SVMBlock in compute() of SMOSolver, and of
+ * LIBSVMSolver and LIBLINEARSolver when the build has them, is checked:
+ * kBlockLocked under a lock of another owner of the same thread, waiting for
+ * one of another thread, going on under the lent identity of the Solver.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -47,15 +50,23 @@
 
 #include "ColVariableSolution.h"
 
+#include <atomic>
+
+#include <chrono>
+
 #include <cmath>
 
 #include <functional>
 
 #include <iostream>
 
+#include <latch>
+
 #include <map>
 
 #include <random>
+
+#include <thread>
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- USING -----------------------------------*/
@@ -201,6 +212,70 @@ static double train( SVMBlock * svm , double tol = 1e-10 )
  return( value );
 
  }  // end( train )
+
+/*--------------------------------------------------------------------------*/
+/// checks the lock of \p svm in compute() of the Solver of class \p cls
+/** A lock of another owner in the same thread gives kBlockLocked, compute()
+ * waits for a lock of another thread, goes on under the identity of the
+ * Solver (as lent to it), and gives the SVMBlock back. */
+
+static void check_lock( SVMBlock * svm , const std::string & cls )
+{
+ auto solver = Solver::new_Solver( cls );
+ svm->register_Solver( solver );
+ const int other = 0;
+
+ // a lock of another owner in this thread, before anything is solved
+ check( svm->lock( & other ) , cls + ": the SVMBlock locked by another" );
+ check( solver->compute() == Solver::kBlockLocked ,
+        cls + " gives kBlockLocked under another owner" );
+ svm->unlock( & other );
+
+ // a lock of another thread: compute() waits until it is given back
+ {
+  std::latch held( 1 );
+  std::latch release( 1 );
+  std::atomic< bool > done = false;
+  bool locked = false;
+  int st = Solver::kUnEval;
+  std::thread holder( [ & ]() {
+   locked = svm->lock( & other );
+   held.count_down();
+   release.wait();
+   if( locked )
+    svm->unlock( & other );
+   } );
+  held.wait();
+  std::thread worker( [ & ]() {
+   st = solver->compute();
+   done = true;
+   } );
+  std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
+  const bool waited = ! done;
+  release.count_down();
+  holder.join();
+  worker.join();
+  check( locked && waited && ( st == Solver::kOK ) ,
+         cls + " waits for the lock of another thread" );
+  }
+
+ // a lock of the identity of the Solver, as lent to it
+ check( svm->lock( solver->id() ) , cls + ": the SVMBlock locked by it" );
+ check( ( solver->compute() == Solver::kOK ) &&
+        svm->is_owned_by( solver->id() ) ,
+        cls + " goes on under its identity" );
+ svm->unlock( solver->id() );
+
+ // the SVMBlock is free after compute()
+ const bool free = svm->lock( & other );
+ check( free , cls + " gives the SVMBlock back" );
+ if( free )
+  svm->unlock( & other );
+
+ svm->unregister_Solver( solver );
+ delete solver;
+
+ }  // end( check_lock )
 
 /*--------------------------------------------------------------------------*/
 /// sets the Variable of the primal of \p svm to the model ( w , b )
@@ -683,6 +758,30 @@ int main( int argc , char ** argv )
     check_abstract( & svm , SVMBlock::kWolfeDual , value ,
                     "abstract dual, " + tag );
     }
+  }
+
+ // the lock of the SVMBlock in compute() - - - - - - - - - - - - - - - - - -
+
+ std::cout << "the lock of the SVMBlock" << std::endl;
+ {
+  doubleVec X , y;
+  make_svc_data( 40 , 3 , X , y , 5 );
+  for( std::string cls : { "SMOSolver" , "LIBSVMSolver" ,
+                           "LIBLINEARSolver" } ) {
+   Solver * probe = nullptr;
+   try { probe = Solver::new_Solver( cls ); }
+   catch( const std::exception & ) {}
+   if( ! probe )
+    continue;  // the Solver of a library the build has not
+   delete probe;
+
+   SVCBlock svm;
+   svm.set_kernel( SVMBlock::kLinear );
+   svm.set_C( 1 );
+   svm.set_reg_bias( cls == "LIBLINEARSolver" );  // the only one it has
+   svm.load( 40 , 3 , X , y );
+   check_lock( & svm , cls );
+   }
   }
 
  /* The weight of the regularisation term, which is what a chunk of the

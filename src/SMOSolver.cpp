@@ -88,7 +88,15 @@ int SMOSolver::compute( bool changedvars )
  if( ! f_SVM )
   throw( std::logic_error( "SMOSolver::compute: no SVMBlock is set" ) );
 
- lock();  // lock the mutex
+ // the mutex is given back however this ends
+ std::unique_lock< Solver > self( *this );
+
+ // the SVMBlock is read_lock()-ed for the whole call, unless the identity
+ // of this Solver owns it already, and given back however this ends; one
+ // that cannot be locked is reported by the return value
+ BlockLock lck( f_SVM , f_id , true );
+ if( ! lck )
+  return( kBlockLocked );
 
  /* Find out what has changed since the previous call: a warm start is only
   * possible if every queued Modification allows it, and there is nothing to
@@ -163,8 +171,6 @@ int SMOSolver::compute( bool changedvars )
     f_solved = true;
     f_optimal = true;
 
-    unlock();
-
     return( kOK );
     }
    }
@@ -194,7 +200,6 @@ int SMOSolver::compute( bool changedvars )
    * origin. */
   if( ! restore_equality() ) {
    f_solved = false;
-   unlock();
    return( kUnbounded );
    }
 
@@ -218,7 +223,6 @@ int SMOSolver::compute( bool changedvars )
  f_solved = true;
  f_optimal = ( status == kOK );
 
- unlock();  // unlock the mutex
 
  return( status );
 

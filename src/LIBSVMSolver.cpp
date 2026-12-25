@@ -128,26 +128,27 @@ int LIBSVMSolver::compute( bool changedvars )
  if( f_solved && ( ! f_dirty ) )   // nothing has changed since the last
   return( kOK );                  // call, hence there is nothing to do
 
- lock();  // lock the mutex
+ // the mutex is given back however this ends
+ std::unique_lock< Solver > self( *this );
+
+ // the SVMBlock is read_lock()-ed for the whole call, unless the identity
+ // of this Solver owns it already, and given back however this ends; one
+ // that cannot be locked is reported by the return value
+ BlockLock lck( f_SVM , f_id , true );
+ if( ! lck )
+  return( kBlockLocked );
 
  /* LIBSVM trains from scratch: the data set and the hyper-parameters are
   * re-read out of the SVMBlock each time, so whatever has changed in the
   * meanwhile is dealt with by doing so, and the hyper-parameters have to be
   * checked again since they may have changed since set_Block(). */
 
- try {
-  check_supported();
-  build_problem();
-  build_parameters();
-  }
- catch( ... ) {
-  unlock();
-  throw;
-  }
+ check_supported();
+ build_problem();
+ build_parameters();
 
  if( auto err = svm_check_parameter( & f_prob , & f_par ) ) {
   const std::string msg( err );
-  unlock();
   throw( std::invalid_argument( "LIBSVMSolver::compute: LIBSVM rejected the "
                                 "problem: " + msg ) );
   }
@@ -163,7 +164,6 @@ int LIBSVMSolver::compute( bool changedvars )
  f_iterations = f_LIBSVM_iterations;
 
  if( ! f_model ) {
-  unlock();
   return( kError );
   }
 
@@ -171,7 +171,6 @@ int LIBSVMSolver::compute( bool changedvars )
   * the samples belong to the same class, in which case there is no model to
   * speak of and LIBSVM silently returns a one-class one. */
  if( ( f_par.svm_type == C_SVC ) && ( f_model->nr_class != 2 ) ) {
-  unlock();
   throw( std::invalid_argument( "LIBSVMSolver::compute: the samples all "
                                 "belong to the same class" ) );
   }
@@ -181,7 +180,6 @@ int LIBSVMSolver::compute( bool changedvars )
  f_solved = true;
  f_dirty = false;
 
- unlock();  // unlock the mutex
 
  return( kOK );
 
