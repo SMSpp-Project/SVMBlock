@@ -57,6 +57,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `LIBSVMSolver` gives LIBSVM its print function once, by `std::call_once()`,
+  while each `compute()` set it again, i.e., wrote a global of the library
+  that the `svm_train()` of the `LIBSVMSolver` of other threads were reading,
+  as in the model selection of `svm_solver`
+
 - `SMOSolver`, `LIBSVMSolver` and `LIBLINEARSolver` keep in view the
   `get_int_par()` and `get_dbl_par()` by name, which those by index they
   redefine hid when the class is the static type of the call; `SVMBlock`

@@ -30,6 +30,8 @@
 
 #include <iostream>
 
+#include <mutex>
+
 #include <string>
 
 /*--------------------------------------------------------------------------*/
@@ -58,7 +60,10 @@ SMSpp_insert_in_factory_cpp_1( LIBSVMSolver );
  * costs. The print function is a callback of the library, which carries
  * nothing of the caller, and it is called by svm_train() in the thread that
  * calls it; the count is therefore thread-local, so that Solver of different
- * SVMBlock run in parallel threads each read their own. */
+ * SVMBlock run in parallel threads each read their own. The callback is a
+ * global of the library, read by every svm_train() that is running: it is
+ * therefore set once [see f_LIBSVM_print], and not at each compute(), which
+ * would write it while other threads read it. */
 
 static thread_local long f_LIBSVM_iterations = 0;
 static thread_local bool f_LIBSVM_verbose = false;
@@ -74,6 +79,10 @@ static void read_iterations( const char * s )
  if( f_LIBSVM_verbose )
   std::cout << s << std::flush;
  }
+
+/// the flag of the one time the callback is given to LIBSVM
+
+static std::once_flag f_LIBSVM_print;
 
 /*--------------------------------------------------------------------------*/
 /*--------------------- DERIVED METHODS OF BASE CLASS ----------------------*/
@@ -144,7 +153,8 @@ int LIBSVMSolver::compute( bool changedvars )
   }
 
  f_LIBSVM_verbose = bool( f_log_verb );
- svm_set_print_string_function( & read_iterations );
+ std::call_once( f_LIBSVM_print , [] {
+  svm_set_print_string_function( & read_iterations ); } );
  f_LIBSVM_iterations = 0;
 
  f_solved = false;
