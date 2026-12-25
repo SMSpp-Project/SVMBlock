@@ -16,8 +16,8 @@
 #                                                                            #
 #   Output: $(SVMBkOBJ)  = the final object(s) / library                     #
 #           $(SVMBkLIB)  = external libraries + -L< libdirs >                #
-#            $(SVMBkH)    = the .h files to include for SVMBlock             #
-#                $(SVMBkINC)  = the -I$( SVMBlock directory )                #
+#           $(SVMBkH)    = the .h files to include for SVMBlock              #
+#           $(SVMBkINC)  = the -I$( SVMBlock directory )                     #
 #                                                                            #
 #                             Antonio Frangioni                              #
 #                         Dipartimento di Informatica                        #
