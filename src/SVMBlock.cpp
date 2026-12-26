@@ -2601,6 +2601,8 @@ void SVMBlock::generate_abstract_variables( Configuration * stvv )
    for( auto & xk : *xi )
     xk.set_type( ColVariable::kContinuous );
    sub->add_dynamic_variable( *xi , "xi" );
+   sub->get_dynamic_variable_groups().back()->set_storage_deleter(
+					       [ xi ]( void ) { delete xi; } );
    }
 
   AR |= HasVar;
@@ -2750,6 +2752,8 @@ void SVMBlock::generate_abstract_constraints( Configuration * stcc )
       bk.set_variable( &(*(xk++)) );
      }
    sub->add_dynamic_constraint( *xbox , "xibox" );
+   sub->get_dynamic_constraint_groups().back()->set_storage_deleter(
+					   [ xbox ]( void ) { delete xbox; } );
 
    // s_k ( < w , x_{ i( k ) } > + b ) + xi_k >= r_k
    auto cons = new std::list< FRowConstraint >( dk.size() );
@@ -2775,6 +2779,8 @@ void SVMBlock::generate_abstract_constraints( Configuration * stcc )
       }
      }
    sub->add_dynamic_constraint( *cons , "cons" );
+   sub->get_dynamic_constraint_groups().back()->set_storage_deleter(
+					   [ cons ]( void ) { delete cons; } );
    }
 
   AR |= HasCns;
@@ -3521,10 +3527,17 @@ void SVMBlock::delete_abstract( void )
   * chunks, plus the constraints tying them: the chunks are *not* destroyed,
   * being the structure and not the formulation. With the Benders one the
   * chunks hold nothing but the abstract representation, hence emptying them
-  * means building them anew. */
+  * means building them anew. Each chunk deletes the containers of its
+  * slacks and of its Constraint, which it has been told how to dispose of
+  * [see BaseGroup::set_storage_deleter()], and clear()-s its Objective,
+  * which is deleted here, since an AbstractBlock does not delete the
+  * Objective given to it [see Block::set_objective()]. */
  if( AR & Benders ) {
-  for( auto sub : v_Block )
+  for( auto sub : v_Block ) {
+   const auto obj = sub->get_objective();
    delete sub;
+   delete obj;
+   }
   v_Block.clear();
 
   for( Index p = 0 ; p < f_P ; ++p )

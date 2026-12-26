@@ -57,6 +57,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- with the Benders structure, the chunks are told to delete the containers
+  of their slacks and of their `Constraint`, and their `Objective` is
+  deleted with them, all of which were leaked: an `AbstractBlock` deletes
+  neither the `Objective` given to it nor a container it has not been told
+  how to dispose of
+
 - `LIBSVMSolver::compute()`, `LIBLINEARSolver::compute()` and
   `SMOSolver::compute()` `read_lock()` the `SVMBlock` for the whole call by
   a `BlockLock`, unless their identity owns it already (as lent to them),
