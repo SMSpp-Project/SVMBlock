@@ -214,6 +214,11 @@ SMS++ lists. What follows is about building it yourself.
   liblinear-dev` on Debian/Ubuntu, `brew install liblinear` on macOS,
   `vcpkg install liblinear` on Windows.
 
+  `tools/install_svm_libs.sh --backend=libsvm|liblinear` (since SMS++
+  0.9.0) installs either by the package manager of the toolchain, those of
+  the system with `--system`; the installation scripts of the umbrella
+  call it.
+
   With the shared libraries, `LIBSVMSolver` and `LIBLINEARSolver` are each
   in a plugin of its own, the only binary that links LIBSVM or LIBLINEAR,
   loaded when a program asks the factory for the class (with the makefiles,

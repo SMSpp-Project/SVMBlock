@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `tools/install_svm_libs.sh` (`.ps1`), which installs LIBSVM or LIBLINEAR
+  (`--backend=libsvm|liblinear`) by the manager of the toolchain, in place
+  of the packages that `INSTALL.sh` of the umbrella installed itself, which
+  now calls it; the `.ps1` exits with 3, since on Windows they come from
+  vcpkg
+
 ### Changed
 
 - the Doxygen of `SMOSolver` gives the index sets and the thresholds of the
