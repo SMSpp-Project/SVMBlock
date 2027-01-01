@@ -8,19 +8,24 @@
 #    by the manager of the toolchain of --toolchain (by default that of the   #
 #    system), as the records libsvm-pkg and liblinear-pkg of packages.tsv of  #
 #    the umbrella say: the packages of the system (apt) only with --system    #
-#    (when run as root on Linux), those of Homebrew always. It is idempotent, #
-#    and it never asks for root:                                              #
+#    (when run as root on Linux), those of Homebrew always; in MSYS2, which   #
+#    has no package of them, it builds them from their sources, at their      #
+#    latest release (or --version), as static libraries under a prefix        #
+#    ($HOME/<backend> by default). It is idempotent, and it never asks for    #
+#    root:                                                                    #
 #                                                                             #
 #        ./install_svm_libs.sh --backend=<name> [--prefix=<dir>]              #
 #                              [--version=<ver>] [--jobs=<n>] [--system]      #
 #                              [--env-file=<file>] [--toolchain=<t>]          #
 #                                                                             #
 #    It accepts the arguments common to the installers of the modules of      #
-#    SMS++ (also --prefix, --version, --jobs and --env-file, which it does    #
-#    not use), exits with 0 when the library is installed, 1 on failure, 2 on #
-#    a wrong argument or --backend, and 3 where it installs nothing: out of   #
-#    Linux and macOS, with a manager that has no package of it, and with apt  #
-#    without --system, when it says which package to install.                 #
+#    SMS++ (also --jobs, which it does not use, and --prefix, --version and   #
+#    --env-file, which it uses in MSYS2 only), exits with 0 when the library  #
+#    is installed, 1 on failure, 2 on a wrong argument or --backend, and 3    #
+#    where it installs nothing: out of Linux, macOS and MSYS2, with a manager #
+#    that has no package of it, and with apt without --system, when it says   #
+#    which package to install. In MSYS2 it writes the prefix (LIBSVM_ROOT,    #
+#    LIBLINEAR_ROOT) into the --env-file.                                     #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -627,7 +632,58 @@ case "$backend" in
   "") echo "no --backend given" >&2; exit 2 ;;
   *) echo "unknown backend: ${backend}" >&2; exit 2 ;;
 esac
+# In MSYS2, which has no package of either, the library from its source at
+# its latest release [see deps.tsv of the umbrella], built by the compilers
+# of the toolchain into a static library in lib/ of the prefix, with its
+# header in include/libsvm or include/liblinear, where SVMBlock looks for it
+build_msys2() {
+  local ver cc cxx src objs=() f c
+  ver=${version:-$(dep_version "$backend")}
+  prefix=$(tc_path "${prefix:-$HOME/$backend}")
+  prefix=${prefix%/}
+  cc=$(tc_field "$toolchain" cc)
+  cxx=$(tc_field "$toolchain" cxx)
+  src="${prefix}/src"
+  mkdir -p "$prefix"
+  echo "Installing or updating ${name} ${ver}..."
+  if git_at "https://github.com/cjlin1/${backend}.git" "$src" "v${ver}"; then
+    cd "$src"
+    mkdir -p "${prefix}/lib" "${prefix}/include/${backend}"
+    if [ "$backend" = libsvm ]; then
+      "${cxx:-g++}" -O2 -c svm.cpp -o svm.o
+      objs=( svm.o )
+      cp svm.h "${prefix}/include/libsvm/"
+      f=svm
+    else
+      "${cxx:-g++}" -O2 -c linear.cpp -o linear.o
+      "${cxx:-g++}" -O2 -c newton.cpp -o newton.o
+      objs=( linear.o newton.o )
+      for c in blas/*.c; do
+        "${cc:-gcc}" -O2 -c "$c" -o "${c%.c}.o"
+        objs+=( "${c%.c}.o" )
+      done
+      cp linear.h "${prefix}/include/liblinear/"
+      f=linear
+    fi
+    rm -f "${prefix}/lib/lib${f}.a"
+    ar rcs "${prefix}/lib/lib${f}.a" "${objs[@]}"
+  else
+    echo "${name} already at ${ver}."
+  fi
+  case "$backend" in
+    libsvm) env_out LIBSVM_ROOT "$prefix" ;;
+    liblinear) env_out LIBLINEAR_ROOT "$prefix" ;;
+  esac
+}
+
 os=$(uname)
+case "$os" in
+  MINGW* | MSYS*) os=MSYS2 ;;
+esac
+if [ "$os" = "MSYS2" ]; then
+  build_msys2
+  exit 0
+fi
 if [ "$os" != "Linux" ] && [ "$os" != "Darwin" ]; then
   echo "${name} is not installed on ${os}." >&2
   exit 3

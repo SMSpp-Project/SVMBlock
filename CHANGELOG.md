@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- in MSYS2, which has no package of them, `tools/install_svm_libs.sh`
+  builds LIBSVM and LIBLINEAR from their sources, as static libraries
+  (since SMS++ 0.9.0)
+
 - `tools/install_svm_libs.sh` (`.ps1`), which installs LIBSVM or LIBLINEAR
   (`--backend=libsvm|liblinear`) by the manager of the toolchain, in place
   of the packages that `INSTALL.sh` of the umbrella installed itself, which
